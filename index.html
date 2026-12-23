@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sorting Visualizer</title>
+<style>
+  body { margin: 0; background: #fff; color: #1d1b2e; font: 16px/1.5 system-ui, sans-serif; }
+  main { max-width: 860px; margin: 0 auto; padding: 32px 16px; }
+  h1 { margin: 0 0 16px; font-size: 1.6rem; }
+  .controls { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; }
+  label { display: grid; font-size: .85rem; color: #5a5770; }
+  select, button { font: inherit; padding: 8px 14px; border: 1px solid #b9b6cc; border-radius: 6px; background: #fff; color: #1d1b2e; }
+  button { cursor: pointer; }
+  button:disabled { opacity: .5; cursor: default; }
+  #run { background: #3b3486; border-color: #3b3486; color: #fff; font-weight: 600; }
+  input { height: 40px; margin: 0; accent-color: #3b3486; }
+  :focus-visible { outline: 3px solid #8f87e0; outline-offset: 1px; }
+  canvas { width: 100%; height: 340px; display: block; margin: 20px 0 8px; border-bottom: 2px solid #1d1b2e; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Sorting Visualizer</h1>
+  <div class="controls">
+    <label>Algorithm<select id="algorithm"><option value="quick">Quick sort</option><option value="merge">Merge sort</option><option value="insertion">Insertion sort</option><option value="bubble">Bubble sort</option></select></label>
+    <label>Bars<input id="size" type="range" min="10" max="150" value="60"></label>
+    <label>Speed<input id="speed" type="range" min="1" max="20" value="2"></label>
+    <button id="run">Sort</button>
+    <button id="shuffle">Shuffle</button>
+  </div>
+  <canvas id="chart" width="1640" height="680" aria-label="Bars being sorted by height"></canvas>
+  <p id="status" role="status"></p>
+</main>
+<script src="sorts.js"></script>
+<script>
+  const $ = (id) => document.getElementById(id);
+  const canvas = $("chart");
+  const ctx = canvas.getContext("2d");
+  let values = [];
+  let frame = null;
+
+  function draw(active = []) {
+    const width = canvas.width / values.length;
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    values.forEach((value, i) => {
+      const height = (value / values.length) * canvas.height;
+      ctx.fillStyle = active.includes(i) ? "#e8743b" : "#7c74cf";
+      ctx.fillRect(i * width + 1, canvas.height - height, Math.max(1, width - 2), height);
+    });
+  }
+
+  function shuffle() {
+    cancelAnimationFrame(frame);
+    $("run").disabled = false;
+    values =Array.from({ length: Number($("size").value) }, (_, i) => i + 1);
+    for (let i = values.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [values[i], values[j]] = [values[j], values[i]];
+    }
+    $("status").textContent = "Pick an algorithm and press Sort.";
+    draw();
+  }
+
+  function run() {
+    // Merge sort overwrites bars as it goes, so a second run must not cut in.
+    $("run").disabled = true;
+    const name = $("algorithm").selectedOptions[0].textContent;
+    const steps = Sorts[$("algorithm").value](values);
+    let count = 0;
+    function animate() {
+      let active = [];
+      for (let i = 0; i < Number($("speed").value); i++) {
+        const { done, value } = steps.next();
+        if (done) {
+          draw();
+          $("run").disabled = false;
+          $("status").textContent = `${name} finished in ${count} steps.`;
+          return;
+        }
+        count++;
+        active = value;
+      }
+      draw(active);
+      $("status").textContent = `${name}: ${count} steps`;
+      frame = requestAnimationFrame(animate);
+    }
+    animate();
+  }
+
+  $("run").addEventListener("click", run);
+  $("shuffle").addEventListener("click", shuffle);
+  $("size").addEventListener("input", shuffle);
+  shuffle();
+</script>
+</body>
+</html>
